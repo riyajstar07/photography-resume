@@ -410,7 +410,7 @@ setInterval(() => {
   recTime.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }, 1000);
 
-// ───────── darkroom: a rope through the pegs of every row ─────────
+// ───────── portfolio: a rope of lights through the pegs of every row ─────────
 const wall = document.getElementById("wall");
 const ropes = document.getElementById("ropes");
 const hang = () => {
@@ -432,6 +432,21 @@ const hang = () => {
       return `<path d="${d}"/>`;
     })
     .join("");
+  // party lights along each rope
+  const lights = ["#ffd84d", "#ff7ab0", "#6fc3ff", "#6fe0a4", "#ff8a5c"];
+  const edge = (innerWidth - w) / 2 + 20;
+  const gap = innerWidth < 600 ? 46 : 74;
+  ropes.querySelectorAll("path").forEach((path, r) => {
+    let n = r;
+    for (let at = 0, end = path.getTotalLength(); at < end; at += gap) {
+      const { x, y } = path.getPointAtLength(at);
+      if (x < -edge || x > w + edge) continue;
+      const c = lights[n % lights.length];
+      const delay = `animation-delay:-${((n * 0.7) % 2.2).toFixed(1)}s`;
+      ropes.insertAdjacentHTML("beforeend", `<circle class="glow" cx="${x}" cy="${y + 17}" r="21" fill="${c}" style="${delay}"/><path class="bulb" fill="${c}" style="${delay}" d="M${x - 3} ${y + 2}h6l1 6c7 7 4 19-4 19s-11-12-4-19z"/>`);
+      n++;
+    }
+  });
 };
 hang();
 addEventListener("load", hang);
@@ -459,6 +474,16 @@ if (matchMedia("(pointer: fine)").matches) {
   addEventListener("scroll", unlock, { passive: true });
   addEventListener("pointerdown", unlock);
 }
+
+// ───────── intro video: loads only when someone presses play ─────────
+const intro = document.getElementById("intro");
+intro.querySelector("button").addEventListener("click", () => {
+  intro.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/wxo2zzDteK0?autoplay=1&playsinline=1&rel=0&enablejsapi=1" title="Riya\'s intro video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+  // pause once it is scrolled away, so it never talks over the song on the contact section
+  new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) intro.firstChild.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":[]}', "*");
+  }).observe(intro);
+});
 
 // ───────── contact form → straight to Riya's inbox (FormSubmit) ─────────
 const form = document.getElementById("contactForm");

@@ -20,6 +20,8 @@
   --hero-bg: #ffd84d;
   --name: #1d1b19;
   --band: #8fd0ff;
+  --party: linear-gradient(165deg, #cbb2ff, #e3c4ff 45%, #ffc3dc);
+  --glow: 0.35;
 
   --wobble: 255px 15px 225px 15px / 15px 225px 15px 255px;
   --wobble-2: 15px 255px 15px 225px / 225px 15px 255px 15px;
@@ -41,12 +43,16 @@
     --hero-bg: #26312c;
     --name: #ffd84d;
     --band: #1f4a5e;
+  --party: linear-gradient(165deg, #33245f, #4a2b78 50%, #6b2f6f);
+  --glow: 0.55;
   }
 }
 :root[data-theme="dark"] {
   --hero-bg: #26312c;
   --name: #ffd84d;
   --band: #1f4a5e;
+  --party: linear-gradient(165deg, #33245f, #4a2b78 50%, #6b2f6f);
+  --glow: 0.55;
   --paper: #1e2723;
   --paper-dot: rgba(244, 240, 228, 0.09);
   --ink: #f4f0e4;
@@ -293,7 +299,7 @@ p { margin: 0; }
 .band .sticky::after { background: linear-gradient(315deg, var(--band) 50%, rgba(0,0,0,.2) 50%); }
 
 /* ───────── about ───────── */
-.about-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: start; margin-top: 20px; }
+.about-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px 64px; align-items: center; margin-top: 20px; }
 .notebook {
   position: relative; padding: 40px 32px 32px 72px; background-color: var(--card);
   background-image:
@@ -308,7 +314,21 @@ p { margin: 0; }
 .notebook a { text-decoration-style: wavy; text-decoration-color: var(--red); text-underline-offset: 4px; }
 .sign { font-family: var(--hand); font-size: 32px; color: var(--red); text-align: right; }
 
-.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.intro { position: relative; justify-self: center; width: 290px; --rot: 3deg; }
+.phone {
+  position: relative; aspect-ratio: 9 / 16; padding: 12px; background: #1d1b19; border: 3px solid var(--ink); border-radius: 40px;
+  box-shadow: 9px 9px 0 var(--pink);
+}
+.phone iframe, .intro-play { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: #000; }
+.intro-play { position: relative; cursor: pointer; color: #1d1b19; }
+.intro-play img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s; }
+.intro-play:hover img { transform: scale(1.06); }
+.intro-title { position: absolute; top: 34px; left: 50%; padding: 2px 18px; white-space: nowrap; font-family: var(--hand); font-weight: 700; font-size: 38px; line-height: 1.15; background: var(--yellow); border: 2.5px solid #1d1b19; border-radius: var(--wobble); transform: translateX(-50%) rotate(-4deg); }
+.intro-btn { position: absolute; left: 50%; bottom: 40px; width: 78px; height: 78px; margin-left: -39px; display: grid; place-items: center; padding-left: 6px; font-size: 32px; color: #fff; background: var(--red); border: 3px solid #1d1b19; border-radius: 50%; animation: beat 1.5s ease-in-out infinite; }
+@keyframes beat { 50% { transform: scale(1.12); } }
+.intro-note { margin-top: 20px; font-family: var(--hand); font-weight: 700; font-size: 30px; text-align: center; line-height: 1; }
+
+.stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
 .stat {
   position: relative; padding: 22px 20px 20px; color: var(--note-ink);
   border: 2.5px solid var(--ink); border-radius: var(--wobble); box-shadow: 5px 5px 0 var(--shadow);
@@ -437,20 +457,24 @@ p { margin: 0; }
 .more { text-align: center; margin-top: 48px; font-family: var(--hand); font-size: 28px; }
 .more a { text-decoration-style: wavy; text-decoration-color: var(--red); text-underline-offset: 5px; }
 
-/* ───────── portfolio as a darkroom ───────── */
+/* ───────── portfolio: photos on a string of party lights ───────── */
 .darkroom {
-  --ink: #ffe6dc; --ink-soft: #e5a99c; --card: #3a0f10; --paper: #240708; --line: rgba(255, 230, 220, .25); --shadow: #0d0202;
   color: var(--ink); padding-block: clamp(110px, 12vw, 160px);
 }
 .darkroom::before {
   background:
     repeating-linear-gradient(90deg, var(--page) 0 20px, #0000 20px 44px) 0 16px / 100% 22px no-repeat,
     repeating-linear-gradient(90deg, var(--page) 0 20px, #0000 20px 44px) 0 calc(100% - 16px) / 100% 22px no-repeat,
-    linear-gradient(#120304 54px, #0000 54px calc(100% - 54px), #120304 calc(100% - 54px)),
-    radial-gradient(ellipse 60% 70% at 50% 30%, #8c1a17, #4a0d0e 55%, #240708);
+    linear-gradient(#1d1b19 54px, #0000 54px calc(100% - 54px), #1d1b19 calc(100% - 54px)),
+    var(--party);
 }
+.darkroom .sec-tag, .darkroom .sec-tag b, .darkroom .hl-hint { color: var(--ink); }
+.darkroom .scribble svg { color: var(--ink); }
 .wall { position: relative; grid-template-columns: repeat(3, 1fr); gap: 92px clamp(28px, 5vw, 72px); padding-top: 46px; }
-.ropes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: #f0c9a4; stroke-width: 3; stroke-linecap: round; }
+.ropes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.bulb { stroke: #1d1b19; stroke-width: 2; animation: twinkle 2.2s ease-in-out infinite; }
+.glow { stroke: none; opacity: var(--glow); animation: twinkle 2.2s ease-in-out infinite; }
+@keyframes twinkle { 50% { fill-opacity: 0.35; } }
 .wall .polaroid { margin: 0; transform-origin: 50% 0; transition: transform 0.35s cubic-bezier(.2,.8,.3,1.4), opacity 0.6s, filter 0.35s; }
 .wall .polaroid.in { animation: sway 5s ease-in-out infinite alternate; }
 .wall .polaroid:nth-of-type(even).in { animation-duration: 6.4s; animation-direction: alternate-reverse; }
@@ -461,7 +485,7 @@ p { margin: 0; }
   background: linear-gradient(90deg, #e2ab6c 0 45%, #1d1b19 45% 55%, #e2ab6c 55%); transform: translateX(-50%) rotate(2deg);
 }
 /* photos develop as they come into view */
-.wall .pol-img img, .wall .pol-img video { filter: brightness(0.12) contrast(1.6) sepia(1) saturate(4) hue-rotate(-40deg) blur(5px); transition: filter 2.6s ease-out 0.35s; }
+.wall .pol-img img, .wall .pol-img video { filter: grayscale(1) contrast(0.25) brightness(1.7) blur(6px); transition: filter 2.6s ease-out 0.35s; }
 .wall .polaroid.in .pol-img img, .wall .polaroid.in .pol-img video { filter: none; }
 
 /* ───────── toolkit ───────── */
@@ -709,7 +733,8 @@ p { margin: 0; }
   }
   .nav-links.open { display: flex; }
   .nav-links a { font-size: 24px; padding: 8px 14px; }
-  .about-grid { grid-template-columns: 1fr; }
+  .about-grid { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: 1fr 1fr; }
   .channels { grid-template-columns: 1fr; }
   .ride-inner { grid-template-columns: 1fr; justify-items: center; }
   .ride-copy { justify-self: stretch; }
