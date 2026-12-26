@@ -285,25 +285,179 @@ addEventListener("scroll", moveRider, { passive: true });
 addEventListener("resize", moveRider);
 moveRider();
 
-// ───────── sparkle cursor trail ─────────
+// ───────── hero camera: press the shutter, a photo prints out ─────────
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-if (!reduce && matchMedia("(pointer: fine)").matches) {
-  const colors = ["#ffd84d", "#ff9ec0", "#8fd0ff", "#93e3b8", "#cbb2ff"];
-  let last = 0;
-  addEventListener("pointermove", (e) => {
-    if (!lightbox.hidden) return;
-    const now = performance.now();
-    if (now - last < 45) return;
-    last = now;
-    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    s.setAttribute("class", "trail");
-    s.style.left = e.clientX + "px";
-    s.style.top = e.clientY + "px";
-    s.style.color = colors[(Math.random() * colors.length) | 0];
-    s.innerHTML = '<use href="#d-sparkle"/>';
-    document.body.appendChild(s);
-    setTimeout(() => s.remove(), 900);
+const stage = document.getElementById("stage");
+const shutter = document.getElementById("shutter");
+const shotsLeft = document.getElementById("shotsLeft");
+const pressHint = document.querySelector(".press");
+const roll = [...albums.golden, ...albums.lifestyle, ...albums.events, ...albums.ride].filter((s) => !s.video);
+let queue = [];
+let shots = 36;
+let topZ = 5;
+const nextPhoto = () => {
+  if (!queue.length) queue = [...roll].sort(() => Math.random() - 0.5);
+  return queue.pop();
+};
+let upcoming = nextPhoto();
+const placePrint = (p, x, y, r) => {
+  p.style.setProperty("--x", `${x}px`);
+  p.style.setProperty("--y", `${y}px`);
+  p.style.setProperty("--r", `${r}deg`);
+};
+const enablePrint = (p) => {
+  let start = null;
+  p.addEventListener("pointerdown", (e) => {
+    p.style.zIndex = ++topZ;
+    start = { px: e.clientX, py: e.clientY, x: parseFloat(p.style.getPropertyValue("--x")), y: parseFloat(p.style.getPropertyValue("--y")), moved: false };
+    if (e.pointerType !== "touch") p.setPointerCapture(e.pointerId); // on touch, leave the finger free to scroll
   });
+  p.addEventListener("pointermove", (e) => {
+    if (!start || e.pointerType === "touch") return;
+    const dx = e.clientX - start.px;
+    const dy = e.clientY - start.py;
+    if (Math.hypot(dx, dy) > 5) start.moved = true;
+    if (!start.moved) return;
+    p.classList.add("held");
+    p.style.setProperty("--x", `${start.x + dx}px`);
+    p.style.setProperty("--y", `${start.y + dy}px`);
+  });
+  const drop = () => {
+    p.classList.remove("held");
+    if (start && start.moved) p.style.setProperty("--r", `${(Math.random() * 20 - 10).toFixed(1)}deg`);
+  };
+  p.addEventListener("pointerup", drop);
+  p.addEventListener("pointercancel", () => { drop(); start = null; });
+  p.addEventListener("click", () => {
+    if (start && start.moved) return;
+    const img = p.querySelector("img");
+    openLb([{ src: img.src, cap: p.querySelector("figcaption").textContent }]);
+  });
+};
+stage.querySelectorAll(".print").forEach((p) => {
+  if (stage.clientWidth < 440) {
+    p.style.setProperty("--x", `${parseFloat(p.style.getPropertyValue("--x")) * 0.62}px`);
+    p.style.setProperty("--y", `${parseFloat(p.style.getPropertyValue("--y")) * 0.8}px`);
+  }
+  enablePrint(p);
+});
+// the click of a shutter: two short bursts of noise
+let audio;
+const click = () => {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.09].forEach((when) => {
+      const buf = audio.createBuffer(1, audio.sampleRate * 0.035, audio.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
+      const src = audio.createBufferSource();
+      const gain = audio.createGain();
+      gain.gain.value = 0.25;
+      src.buffer = buf;
+      src.connect(gain).connect(audio.destination);
+      src.start(audio.currentTime + when);
+    });
+  } catch (e) {}
+};
+shutter.addEventListener("click", () => {
+  const photo = upcoming;
+  upcoming = nextPhoto();
+  new Image().src = upcoming.src; // have the next print ready
+  click();
+  pressHint.classList.add("done");
+  shutter.classList.add("snap");
+  setTimeout(() => shutter.classList.remove("snap"), 170);
+  flash.classList.remove("go");
+  void flash.offsetWidth;
+  flash.classList.add("go");
+  shots = shots > 1 ? shots - 1 : 36;
+  shotsLeft.textContent = shots;
+
+  const p = document.createElement("figure");
+  p.className = "print";
+  p.innerHTML = '<img alt="" draggable="false" /><figcaption></figcaption>';
+  const img = p.querySelector("img");
+  img.src = photo.src;
+  img.alt = photo.cap;
+  p.querySelector("figcaption").textContent = photo.cap;
+  p.style.zIndex = ++topZ;
+  placePrint(p, 0, 0, 0);
+  stage.insertBefore(p, shutter);
+  enablePrint(p);
+  const prints = stage.querySelectorAll(".print");
+  if (prints.length > 9) prints[0].remove();
+
+  const land = () => {
+    const spread = Math.max(20, stage.clientWidth / 2 - p.offsetWidth / 2 - 8);
+    const low = stage.clientHeight - p.offsetTop - p.offsetHeight;
+    placePrint(p, Math.round((Math.random() * 2 - 1) * spread), Math.round(low * (0.45 + Math.random() * 0.55)), (Math.random() * 28 - 14).toFixed(1));
+  };
+  if (reduce) return land();
+  // slides out of the slot in small motor steps, then drops onto the pile
+  p.animate(
+    [
+      { transform: "translateY(-100%)", clipPath: "inset(100% 0 0 0)" },
+      { transform: "translateY(0)", clipPath: "inset(0 0 0 0)" },
+    ],
+    { duration: 850, easing: "steps(14)" }
+  ).finished.then(land, land);
+  img.animate([{ filter: "brightness(0.1) sepia(1) blur(4px)" }, { filter: "none" }], { duration: 2600, easing: "ease-out" });
+});
+const recStart = Date.now();
+const recTime = document.getElementById("recTime");
+setInterval(() => {
+  const s = Math.floor((Date.now() - recStart) / 1000);
+  recTime.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}, 1000);
+
+// ───────── darkroom: a rope through the pegs of every row ─────────
+const wall = document.getElementById("wall");
+const ropes = document.getElementById("ropes");
+const hang = () => {
+  const rows = new Map();
+  wall.querySelectorAll(".polaroid").forEach((p) => {
+    const row = rows.get(p.offsetTop) || [];
+    row.push(p.offsetLeft + p.offsetWidth / 2);
+    rows.set(p.offsetTop, row);
+  });
+  const w = wall.clientWidth;
+  ropes.innerHTML = [...rows]
+    .map(([top, xs]) => {
+      const pts = [[-w, top - 90], [-20, top - 34], ...xs.map((x) => [x, top - 6]), [w + 20, top - 34], [w * 2, top - 90]];
+      const d = pts.slice(1).reduce((acc, [x, y], i) => {
+        const [px, py] = pts[i];
+        const hung = i > 0 && i < pts.length - 2;
+        return `${acc} Q${(px + x) / 2} ${hung ? Math.min(py, y) - 8 : (py + y) / 2} ${x} ${y}`;
+      }, `M${pts[0][0]} ${pts[0][1]}`);
+      return `<path d="${d}"/>`;
+    })
+    .join("");
+};
+hang();
+addEventListener("load", hang);
+new ResizeObserver(hang).observe(wall);
+wall.querySelectorAll(".polaroid").forEach((p) => {
+  p.tabIndex = 0;
+  p.setAttribute("role", "button");
+  p.addEventListener("keydown", (e) => { if (e.key === "Enter") p.click(); });
+});
+
+// ───────── autofocus frame: locks onto whatever you point at ─────────
+if (matchMedia("(pointer: fine)").matches) {
+  const focusBox = document.getElementById("focus");
+  const lockable = "a, button, .polaroid, .print, .stat, .sticky, .step, .tool";
+  addEventListener("pointerover", (e) => {
+    const el = lightbox.hidden && e.target.closest && e.target.closest(lockable);
+    if (!el || el.classList.contains("cam")) return focusBox.classList.remove("on");
+    const r = el.getBoundingClientRect();
+    focusBox.style.width = `${r.width + 20}px`;
+    focusBox.style.height = `${r.height + 20}px`;
+    focusBox.style.transform = `translate(${r.left - 10}px, ${r.top - 10}px)`;
+    focusBox.classList.add("on");
+  });
+  const unlock = () => focusBox.classList.remove("on");
+  addEventListener("scroll", unlock, { passive: true });
+  addEventListener("pointerdown", unlock);
 }
 
 // ───────── contact form → straight to Riya's inbox (FormSubmit) ─────────
